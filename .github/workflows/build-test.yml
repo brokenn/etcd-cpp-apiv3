@@ -250,6 +250,9 @@ jobs:
           echo "Run the etcd sync test ........................."
           ./build/bin/EtcdSyncTest
 
+          echo "Run the etcd http proxy test ........................."
+          ./build/bin/HttpProxyTest
+
           echo "Run the etcd test ........................."
           ./build/bin/EtcdTest
 

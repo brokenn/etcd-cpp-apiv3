@@ -215,6 +215,12 @@ static grpc::ChannelArguments with_proxy(ConnectProxy const& proxy) {
   return arguments;
 }
 
+// older grpc versions (e.g. 1.30) report every lame channel error like this
+static bool is_lame_channel_error(std::string const& message,
+                                  std::string const& expected) {
+  return message == expected || message == "lame client channel";
+}
+
 static std::map<std::string, std::string> routes() {
   return {{etcd_name + ":" + etcd_upstream_port,
            "127.0.0.1:" + etcd_upstream_port}};
@@ -262,7 +268,8 @@ TEST_CASE("host names are resolved by the library by default") {
                           with_proxy(proxy));
     etcd::Response resp = etcd.head();
     CHECK_FALSE(resp.is_ok());
-    CHECK(resp.error_message() == "the target uri is not valid");
+    CHECK(is_lame_channel_error(resp.error_message(),
+                                "the target uri is not valid"));
   }
   CHECK(proxy.targets().empty());
 }
@@ -275,8 +282,9 @@ TEST_CASE("a dns: target accepts a single endpoint") {
                           with_proxy(proxy));
     etcd::Response resp = etcd.head();
     CHECK_FALSE(resp.is_ok());
-    CHECK(resp.error_message() ==
-          "a 'dns:' target accepts only a single endpoint");
+    CHECK(is_lame_channel_error(
+        resp.error_message(),
+        "a 'dns:' target accepts only a single endpoint"));
   }
   CHECK(proxy.targets().empty());
 }

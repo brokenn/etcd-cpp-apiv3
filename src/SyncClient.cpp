@@ -276,8 +276,19 @@ static std::shared_ptr<grpc::Channel> create_grpc_channel(
     const std::string& address,
     const std::shared_ptr<grpc::ChannelCredentials> creds,
     const grpc::ChannelArguments& grpc_args) {
-  const std::string addresses =
-      etcd::detail::strip_and_resolve_addresses(address);
+  std::string addresses;
+  const char* error_message = "the target uri is not valid";
+  if (address.compare(0, 4, "dns:") == 0) {
+    // pass the host name to grpc unresolved, so that grpc resolves it (or
+    // asks the http proxy to connect to it by name, see GRPC_ARG_HTTP_PROXY)
+    if (address.find_first_of(",;") == std::string::npos) {
+      addresses = address;
+    } else {
+      error_message = "a 'dns:' target accepts only a single endpoint";
+    }
+  } else {
+    addresses = etcd::detail::strip_and_resolve_addresses(address);
+  }
 #ifndef NDEBUG
   std::cerr << "[debug] resolved addresses: " << addresses << std::endl;
 #endif
@@ -286,7 +297,7 @@ static std::shared_ptr<grpc::Channel> create_grpc_channel(
     return grpc::CreateChannelInternal(
         "",
         grpc_lame_client_channel_create(addresses.c_str(), GRPC_STATUS_INTERNAL,
-                                        "the target uri is not valid"),
+                                        error_message),
 #if defined(WITH_GRPC_CREATE_CHANNEL_INTERNAL_UNIQUE_POINTER)
         nullptr
 #else

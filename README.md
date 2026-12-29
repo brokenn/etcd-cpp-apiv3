@@ -349,6 +349,23 @@ And pass a `target_name_override` arguments to `WithSSL`,
 For more discussion about this feature, see also [#87](https://github.com/etcd-cpp-apiv3/etcd-cpp-apiv3/issues/87),
 [grpc#20186](https://github.com/grpc/grpc/issues/20186) and [grpc#22119](https://github.com/grpc/grpc/issues/22119).
 
+#### connecting by host name, e.g., through an HTTP proxy
+
+By default the library resolves the host names in `etcd_url` itself and hands gRPC a list of IP addresses.
+If the endpoint is given as a gRPC `dns:` target instead, e.g., `dns:///etcd.example.com:2379`, it is passed
+to gRPC unresolved. gRPC then does the name resolution, or, when an HTTP proxy is configured (the `https_proxy`
+environment variable or the `GRPC_ARG_HTTP_PROXY` channel argument), asks the proxy to `CONNECT` to the host
+name without resolving it locally:
+
+```cpp
+  grpc::ChannelArguments grpc_args;
+  grpc_args.SetString(GRPC_ARG_HTTP_PROXY, "http://proxy.example.com:3128");
+  etcd::Client etcd("dns:///etcd.example.com:2379", grpc_args);
+```
+
+A `dns:` target takes a single endpoint (a host name that resolves to several addresses is fine). With SSL,
+gRPC checks the server certificate against that host name, so `target_name_override` is not needed.
+
 ### Fine-grained gRPC channel arguments
 
 By default the etcd-cpp-apiv3 library will set the following arguments for transport layer
